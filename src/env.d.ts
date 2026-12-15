@@ -1,6 +1,7 @@
 /// <reference types="astro/client" />
 
 interface ImportMetaEnv {
+	readonly PUBLIC_WORDPRESS_API_URL?: string;
 	readonly WORDPRESS_API_URL?: string;
 }
 

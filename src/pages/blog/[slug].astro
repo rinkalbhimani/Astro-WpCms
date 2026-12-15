@@ -1,0 +1,204 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BlogCard from '../../components/BlogCard.astro';
+import {
+	formatDate,
+	getAllPosts,
+	getAuthor,
+	getExcerptText,
+	getFeaturedImage,
+	getPostCategories,
+	getRelatedPosts,
+	stripHtml,
+	type WPPost,
+} from '../../lib/wp';
+
+export async function getStaticPaths() {
+	const posts = await getAllPosts();
+	return posts.map((post) => ({
+		params: { slug: post.slug },
+		props: { post, allPosts: posts },
+	}));
+}
+
+interface Props {
+	post: WPPost;
+	allPosts: WPPost[];
+}
+
+const { post, allPosts } = Astro.props;
+const featuredImage = getFeaturedImage(post);
+const author = getAuthor(post);
+const categories = getPostCategories(post);
+const relatedPosts = getRelatedPosts(post, allPosts, 3);
+const cleanTitle = stripHtml(post.title.rendered) || 'Article';
+const metaDescription = getExcerptText(post, 155);
+---
+
+<BaseLayout title={`${cleanTitle} | The Editorial`} description={metaDescription}>
+	<article class="article-page">
+		<header class="article-header">
+			<div class="container reading-container">
+				<a href="/blog" class="back-link">&larr; Back to Journal</a>
+
+				<div class="article-meta">
+					{categories.length > 0 ? (
+						categories.map((cat) => (
+							<a
+								href={`/blog?category=${encodeURIComponent(cat.slug)}`}
+								class="eyebrow category-link"
+								set:html={cat.name}
+							/>
+						))
+					) : (
+						<span class="eyebrow">Journal</span>
+					)}
+					<span class="meta-sep" aria-hidden="true">&middot;</span>
+					<time datetime={post.date}>{formatDate(post.date)}</time>
+				</div>
+
+				<h1 class="article-title" set:html={post.title.rendered} />
+
+				{author && (
+					<div class="author-byline">
+						<span>By <strong>{author.name}</strong></span>
+					</div>
+				)}
+			</div>
+		</header>
+
+		{featuredImage && (
+			<div class="container article-hero-media">
+				<figure class="featured-figure">
+					<img
+						src={featuredImage.source_url}
+						alt={featuredImage.alt_text || cleanTitle}
+					/>
+				</figure>
+			</div>
+		)}
+
+		<div class="container reading-container article-body">
+			<div class="wp-content" set:html={post.content.rendered} />
+		</div>
+	</article>
+
+	{relatedPosts.length > 0 && (
+		<section class="related-section">
+			<div class="container">
+				<div class="section-header">
+					<h2 class="section-title">Related Articles</h2>
+					<a href="/blog" class="section-link">All Articles &rarr;</a>
+				</div>
+				<div class="related-grid">
+					{relatedPosts.map((related) => (
+						<BlogCard post={related} />
+					))}
+				</div>
+			</div>
+		</section>
+	)}
+</BaseLayout>
+
+<style>
+	.article-page {
+		padding-top: 3rem;
+	}
+
+	.article-header {
+		padding-bottom: 2.5rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.back-link {
+		display: inline-block;
+		font-size: 0.8rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+		margin-bottom: 2rem;
+	}
+
+	.back-link:hover {
+		color: var(--accent);
+	}
+
+	.article-meta {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		flex-wrap: wrap;
+		margin-bottom: 1rem;
+		color: var(--text-secondary);
+		font-size: 0.9rem;
+	}
+
+	.category-link:hover {
+		text-decoration: underline;
+	}
+
+	.article-title {
+		font-size: clamp(2.15rem, 4.2vw, 3.25rem);
+		line-height: 1.15;
+		margin-bottom: 1.25rem;
+	}
+
+	.author-byline {
+		color: var(--text-secondary);
+		font-size: 0.95rem;
+		font-style: italic;
+	}
+
+	.author-byline strong {
+		font-style: normal;
+		color: var(--text-primary);
+	}
+
+	.article-hero-media {
+		margin-top: 2.5rem;
+		max-width: 960px;
+	}
+
+	.featured-figure {
+		margin: 0;
+		border: 1px solid var(--border-color);
+		background-color: var(--white);
+		padding: 0.65rem;
+	}
+
+	.featured-figure img {
+		width: 100%;
+		max-height: 540px;
+		object-fit: cover;
+	}
+
+	.article-body {
+		padding-top: 2.75rem;
+		padding-bottom: 3rem;
+	}
+
+	.related-section {
+		margin-top: 3rem;
+		padding: 4rem 0 0;
+		border-top: 1px solid var(--border-color);
+	}
+
+	.related-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 2rem;
+	}
+
+	@media (max-width: 960px) {
+		.related-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	@media (max-width: 640px) {
+		.related-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

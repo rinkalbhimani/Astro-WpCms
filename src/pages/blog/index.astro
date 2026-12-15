@@ -1,0 +1,268 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BlogCard from '../../components/BlogCard.astro';
+import FeaturedPost from '../../components/FeaturedPost.astro';
+import { getAllPosts, getCategories, type WPCategory, type WPPost } from '../../lib/wp';
+
+let posts: WPPost[] = [];
+let categories: WPCategory[] = [];
+let fetchError: string | null = null;
+
+try {
+	[posts, categories] = await Promise.all([getAllPosts(), getCategories()]);
+} catch (error) {
+	fetchError =
+		error instanceof Error
+			? error.message
+			: 'Unable to load articles from WordPress.';
+}
+
+const activeCategories = categories.filter((c) => c.count > 0);
+const featuredPost = posts[0] ?? null;
+const PAGE_SIZE = 6;
+---
+
+<BaseLayout
+	title="Blog | The Editorial"
+	description="Browse all essays, stories, and articles published in our WordPress CMS."
+>
+	<section class="page-intro">
+		<div class="container">
+			<span class="eyebrow">The Archive</span>
+			<h1 class="page-title">Journal &amp; Essays</h1>
+			<p class="page-lead">
+				Every article published in WordPress, organized by topic for unhurried reading.
+			</p>
+		</div>
+	</section>
+
+	<div class="container blog-main">
+		{fetchError ? (
+			<div class="notice-box notice-box--error" role="alert">
+				<h2>Unable to Load Articles</h2>
+				<p>{fetchError}</p>
+			</div>
+		) : posts.length === 0 ? (
+			<div class="notice-box">
+				<p>No published posts were found in WordPress yet.</p>
+			</div>
+		) : (
+			<>
+				{featuredPost && (
+					<section class="featured-wrap" id="featured-section">
+						<FeaturedPost post={featuredPost} />
+					</section>
+				)}
+
+				<!-- Category Filters -->
+				<div class="filter-bar" role="toolbar" aria-label="Filter articles by category">
+					<button type="button" class="filter-btn is-active" data-category="all">
+						All Articles
+					</button>
+					{activeCategories.map((cat) => (
+						<button
+							type="button"
+							class="filter-btn"
+							data-category={cat.slug}
+							set:html={cat.name}
+						/>
+					))}
+				</div>
+
+				<!-- Blog Grid -->
+				<div class="articles-grid" id="blog-grid" data-page-size={PAGE_SIZE}>
+					{posts.map((post, index) => (
+						<div class="grid-item" data-index={index}>
+							<BlogCard post={post} />
+						</div>
+					))}
+				</div>
+
+				<div class="notice-box empty-filter-state" id="empty-filter-state" hidden>
+					<p>No articles found in this category yet.</p>
+				</div>
+
+				<div class="pagination-wrap" id="pagination-wrap">
+					<button type="button" class="btn btn-outline" id="load-more-btn">
+						Load More Articles
+					</button>
+				</div>
+			</>
+		)}
+	</div>
+</BaseLayout>
+
+<script>
+	const filterBtns = document.querySelectorAll<HTMLButtonElement>('.filter-btn');
+	const gridItems = Array.from(document.querySelectorAll<HTMLElement>('.grid-item'));
+	const featuredSection = document.querySelector<HTMLElement>('#featured-section');
+	const emptyState = document.querySelector<HTMLElement>('#empty-filter-state');
+	const loadMoreBtn = document.querySelector<HTMLButtonElement>('#load-more-btn');
+	const paginationWrap = document.querySelector<HTMLElement>('#pagination-wrap');
+	const blogGrid = document.querySelector<HTMLElement>('#blog-grid');
+
+	const pageSize = Number(blogGrid?.dataset.pageSize ?? 6);
+	let activeCategory = 'all';
+	let visibleLimit = pageSize;
+
+	function applyFilterAndPagination() {
+		const matchingItems = gridItems.filter((item) => {
+			if (activeCategory === 'all') return true;
+			const card = item.querySelector<HTMLElement>('.blog-card');
+			const cats = (card?.dataset.categories ?? '').split(',').filter(Boolean);
+			return cats.includes(activeCategory);
+		});
+
+		gridItems.forEach((item) => {
+			item.hidden = true;
+		});
+
+		matchingItems.slice(0, visibleLimit).forEach((item) => {
+			item.hidden = false;
+		});
+
+		if (featuredSection) {
+			featuredSection.hidden = activeCategory !== 'all';
+		}
+
+		if (emptyState) {
+			emptyState.hidden = matchingItems.length > 0;
+		}
+
+		if (paginationWrap && loadMoreBtn) {
+			paginationWrap.hidden = matchingItems.length <= visibleLimit;
+		}
+	}
+
+	function setActiveCategory(slug: string) {
+		activeCategory = slug || 'all';
+		visibleLimit = pageSize;
+		filterBtns.forEach((btn) => {
+			btn.classList.toggle('is-active', btn.dataset.category === activeCategory);
+		});
+		applyFilterAndPagination();
+	}
+
+	// Read ?category= from URL on initial load
+	const params = new URLSearchParams(window.location.search);
+	const initialCategory = params.get('category');
+	if (initialCategory) {
+		const exists = Array.from(filterBtns).some((b) => b.dataset.category === initialCategory);
+		if (exists) {
+			setActiveCategory(initialCategory);
+		} else {
+			applyFilterAndPagination();
+		}
+	} else {
+		applyFilterAndPagination();
+	}
+
+	filterBtns.forEach((btn) => {
+		btn.addEventListener('click', () => {
+			const cat = btn.dataset.category ?? 'all';
+			const url = new URL(window.location.href);
+			if (cat === 'all') {
+				url.searchParams.delete('category');
+			} else {
+				url.searchParams.set('category', cat);
+			}
+			window.history.replaceState({}, '', url);
+			setActiveCategory(cat);
+		});
+	});
+
+	loadMoreBtn?.addEventListener('click', () => {
+		visibleLimit += pageSize;
+		applyFilterAndPagination();
+	});
+</script>
+
+<style>
+	.page-intro {
+		padding: 4rem 0 3rem;
+		border-bottom: 1px solid var(--border-color);
+		text-align: center;
+	}
+
+	.page-title {
+		font-size: clamp(2.25rem, 4vw, 3.25rem);
+		margin: 0.75rem 0;
+	}
+
+	.page-lead {
+		color: var(--text-secondary);
+		max-width: 560px;
+		margin: 0 auto;
+		font-size: 1.05rem;
+	}
+
+	.blog-main {
+		padding-top: 3rem;
+	}
+
+	.featured-wrap {
+		margin-bottom: 3.5rem;
+	}
+
+	.filter-bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		padding-bottom: 1.5rem;
+		margin-bottom: 2.5rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.filter-btn {
+		padding: 0.55rem 1.15rem;
+		background-color: transparent;
+		border: 1px solid var(--border-color);
+		color: var(--text-secondary);
+		font-family: var(--font-sans);
+		font-size: 0.8rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		cursor: pointer;
+		transition: all var(--transition-smooth);
+	}
+
+	.filter-btn:hover {
+		border-color: var(--text-primary);
+		color: var(--text-primary);
+	}
+
+	.filter-btn.is-active {
+		background-color: var(--text-primary);
+		border-color: var(--text-primary);
+		color: var(--white);
+	}
+
+	.articles-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 2rem;
+	}
+
+	.empty-filter-state {
+		margin-top: 2rem;
+		text-align: center;
+	}
+
+	.pagination-wrap {
+		margin-top: 3.5rem;
+		text-align: center;
+	}
+
+	@media (max-width: 1024px) {
+		.articles-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	@media (max-width: 640px) {
+		.articles-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

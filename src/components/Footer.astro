@@ -1,0 +1,148 @@
+---
+import { getCategories, type WPCategory } from '../lib/wp';
+
+let categories: WPCategory[] = [];
+try {
+	categories = (await getCategories(6)).filter((c) => c.count > 0);
+} catch {
+	categories = [];
+}
+
+const currentYear = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+	<div class="container">
+		<div class="footer-grid">
+			<div class="footer-brand">
+				<a href="/" class="footer-logo">The Editorial</a>
+				<p class="footer-desc">
+					An independent publication crafted with Astro and powered by a headless WordPress CMS. Thoughtful essays, stories, and perspectives.
+				</p>
+			</div>
+
+			<div class="footer-col">
+				<h3 class="footer-heading">Navigation</h3>
+				<ul class="footer-links">
+					<li><a href="/">Home</a></li>
+					<li><a href="/about">About</a></li>
+					<li><a href="/blog">Blog</a></li>
+					<li><a href="/contact">Contact</a></li>
+				</ul>
+			</div>
+
+			<div class="footer-col">
+				<h3 class="footer-heading">Topics</h3>
+				{categories.length > 0 ? (
+					<ul class="footer-links">
+						{categories.map((cat) => (
+							<li>
+								<a href={`/blog?category=${encodeURIComponent(cat.slug)}`} set:html={cat.name} />
+							</li>
+						))}
+					</ul>
+				) : (
+					<p class="footer-muted">Categories will appear here as posts are published.</p>
+				)}
+			</div>
+		</div>
+
+		<div class="footer-bottom">
+			<p>&copy; {currentYear} Astro-WpCms. All rights reserved.</p>
+			<p class="footer-tech">Built with Astro &amp; Headless WordPress</p>
+		</div>
+	</div>
+</footer>
+
+<style>
+	.site-footer {
+		background-color: var(--bg-secondary);
+		border-top: 1px solid var(--border-color);
+		padding: 4rem 0 2rem;
+		margin-top: 5rem;
+	}
+
+	.footer-grid {
+		display: grid;
+		grid-template-columns: 1.8fr 1fr 1fr;
+		gap: 3rem;
+		padding-bottom: 3rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.footer-logo {
+		font-family: var(--font-serif);
+		font-size: 1.5rem;
+		font-weight: 700;
+		color: var(--text-primary);
+		display: inline-block;
+		margin-bottom: 0.85rem;
+	}
+
+	.footer-desc {
+		color: var(--text-secondary);
+		max-width: 360px;
+		font-size: 0.95rem;
+		margin: 0;
+	}
+
+	.footer-heading {
+		font-family: var(--font-sans);
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--accent);
+		margin: 0 0 1.15rem;
+	}
+
+	.footer-links {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+
+	.footer-links a {
+		color: var(--text-secondary);
+		font-size: 0.95rem;
+	}
+
+	.footer-links a:hover {
+		color: var(--text-primary);
+	}
+
+	.footer-muted {
+		color: var(--text-secondary);
+		font-size: 0.9rem;
+		margin: 0;
+	}
+
+	.footer-bottom {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-top: 1.75rem;
+		color: var(--text-secondary);
+		font-size: 0.85rem;
+		flex-wrap: wrap;
+	}
+
+	.footer-bottom p {
+		margin: 0;
+	}
+
+	.footer-tech {
+		letter-spacing: 0.04em;
+	}
+
+	@media (max-width: 768px) {
+		.footer-grid {
+			grid-template-columns: 1fr;
+			gap: 2rem;
+		}
+	}
+</style>

@@ -1,13 +1,16 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import { getFeaturedImage, getPages, type WPPage } from '../lib/wp';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getFeaturedImage, getPages, stripHtml, type WPPage } from '../lib/wp';
 
 export async function getStaticPaths() {
 	const pages = await getPages(100);
-	return pages.map((page) => ({
-		params: { slug: page.slug },
-		props: { page },
-	}));
+	const reserved = new Set(['about', 'contact', 'blog']);
+	return pages
+		.filter((page) => !reserved.has(page.slug))
+		.map((page) => ({
+			params: { slug: page.slug },
+			props: { page },
+		}));
 }
 
 interface Props {
@@ -16,48 +19,58 @@ interface Props {
 
 const { page } = Astro.props;
 const featuredImage = getFeaturedImage(page);
+const cleanTitle = stripHtml(page.title.rendered) || 'Page';
 ---
 
-<Layout title={`${page.title.rendered.replace(/<[^>]*>/g, '')} | Astro-WpCms`}>
-	<article class="single-page">
-		<h1 set:html={page.title.rendered} />
-
-		{featuredImage && (
-			<div class="featured-image">
-				<img
-					src={featuredImage.source_url}
-					alt={featuredImage.alt_text || page.title.rendered}
-				/>
+<BaseLayout title={`${cleanTitle} | The Editorial`}>
+	<article class="wp-page">
+		<header class="wp-page-header">
+			<div class="container reading-container">
+				<span class="eyebrow">Page</span>
+				<h1 class="wp-page-title" set:html={page.title.rendered} />
 			</div>
-		)}
+		</header>
 
-		<div class="wp-content" set:html={page.content.rendered} />
+		<div class="container reading-container wp-page-body">
+			{featuredImage && (
+				<figure class="wp-page-figure">
+					<img
+						src={featuredImage.source_url}
+						alt={featuredImage.alt_text || cleanTitle}
+					/>
+				</figure>
+			)}
+
+			<div class="wp-content" set:html={page.content.rendered} />
+		</div>
 	</article>
-</Layout>
+</BaseLayout>
 
 <style>
-	.single-page {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 2rem;
+	.wp-page-header {
+		padding: 4.5rem 0 3rem;
+		border-bottom: 1px solid var(--border-color);
 	}
 
-	.single-page h1 {
-		margin: 0 0 1.25rem;
-		font-size: 2rem;
-		border-bottom: 1px solid var(--border);
-		padding-bottom: 0.75rem;
+	.wp-page-title {
+		font-size: clamp(2.25rem, 4vw, 3.25rem);
+		margin: 0.75rem 0 0;
 	}
 
-	.featured-image {
-		margin-bottom: 1.5rem;
+	.wp-page-body {
+		padding-top: 3rem;
 	}
 
-	.featured-image img {
-		border-radius: 8px;
+	.wp-page-figure {
+		margin: 0 0 2.5rem;
+		border: 1px solid var(--border-color);
+		background-color: var(--white);
+		padding: 0.65rem;
+	}
+
+	.wp-page-figure img {
 		width: 100%;
-		max-height: 420px;
+		max-height: 440px;
 		object-fit: cover;
 	}
 </style>

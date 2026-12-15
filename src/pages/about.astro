@@ -1,0 +1,110 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getFeaturedImage, getPageBySlug, stripHtml, type WPPage } from '../lib/wp';
+
+let aboutPage: WPPage | null = null;
+try {
+	aboutPage = await getPageBySlug('about');
+} catch {
+	aboutPage = null;
+}
+
+const featuredImage = aboutPage ? getFeaturedImage(aboutPage) : null;
+const pageTitle = aboutPage ? stripHtml(aboutPage.title.rendered) : 'About The Editorial';
+---
+
+<BaseLayout
+	title={`${pageTitle} | The Editorial`}
+	description="Learn about our editorial publication, our craft, and our headless WordPress + Astro architecture."
+>
+	<section class="about-hero">
+		<div class="container reading-container">
+			<span class="eyebrow">Our Story</span>
+			<h1 class="about-title" set:html={aboutPage ? aboutPage.title.rendered : 'About The Editorial'} />
+			<p class="about-lead">
+				An independent digital publication dedicated to thoughtful storytelling, timeless typography,
+				and clean web craftsmanship.
+			</p>
+		</div>
+	</section>
+
+	<section class="container reading-container about-body">
+		{featuredImage && (
+			<figure class="about-figure">
+				<img
+					src={featuredImage.source_url}
+					alt={featuredImage.alt_text || pageTitle}
+				/>
+			</figure>
+		)}
+
+		{aboutPage ? (
+			<div class="wp-content" set:html={aboutPage.content.rendered} />
+		) : (
+			<div class="wp-content">
+				<p>
+					<strong>The Editorial</strong> is built on a decoupled, headless architecture: WordPress
+					serves exclusively as our editorial content management system, while Astro powers the
+					entire public-facing reading experience.
+				</p>
+				<h2>Editorial Philosophy</h2>
+				<p>
+					We believe digital reading should feel as calm and deliberate as turning the pages of a
+					well-printed journal. Every layout decision—generous margins, serif headlines, and warm
+					archival tones—is chosen to keep the focus on the writing itself.
+				</p>
+				<blockquote>
+					<p>Good design is as little design as possible—less, but better.</p>
+				</blockquote>
+				<p class="cms-note">
+					<em>Note:</em> To manage this page directly from WordPress, create and publish a page with
+					the slug <code>about</code> in WordPress Admin.
+				</p>
+			</div>
+		)}
+	</section>
+</BaseLayout>
+
+<style>
+	.about-hero {
+		padding: 4.5rem 0 3rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.about-title {
+		font-size: clamp(2.25rem, 4vw, 3.25rem);
+		margin: 0.75rem 0 1rem;
+	}
+
+	.about-lead {
+		font-size: 1.15rem;
+		color: var(--text-secondary);
+		margin: 0;
+		line-height: 1.75;
+	}
+
+	.about-body {
+		padding-top: 3rem;
+	}
+
+	.about-figure {
+		margin: 0 0 2.5rem;
+		border: 1px solid var(--border-color);
+		background-color: var(--white);
+		padding: 0.65rem;
+	}
+
+	.about-figure img {
+		width: 100%;
+		max-height: 440px;
+		object-fit: cover;
+	}
+
+	.cms-note {
+		padding: 1.25rem 1.5rem;
+		background-color: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		font-size: 0.95rem;
+		color: var(--text-secondary);
+	}
+</style>

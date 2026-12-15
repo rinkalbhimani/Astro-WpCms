@@ -1,0 +1,166 @@
+---
+import {
+	formatDate,
+	getExcerptText,
+	getFeaturedImage,
+	getPostCategories,
+	type WPPost,
+} from '../lib/wp';
+
+interface Props {
+	post: WPPost;
+}
+
+const { post } = Astro.props;
+const featuredImage = getFeaturedImage(post);
+const categories = getPostCategories(post);
+const primaryCategory = categories[0]?.name ?? 'Journal';
+const excerpt = getExcerptText(post, 140);
+const postUrl = `/blog/${post.slug}`;
+---
+
+<article class="blog-card" data-categories={categories.map((c) => c.slug).join(',')}>
+	<a href={postUrl} class="card-media" aria-label={post.title.rendered}>
+		{featuredImage ? (
+			<img
+				src={featuredImage.source_url}
+				alt={featuredImage.alt_text || post.title.rendered}
+				loading="lazy"
+			/>
+		) : (
+			<div class="card-placeholder" aria-hidden="true">
+				<span>{primaryCategory}</span>
+			</div>
+		)}
+	</a>
+
+	<div class="card-body">
+		<div class="card-meta">
+			<span class="card-category" set:html={primaryCategory} />
+			<span class="meta-dot" aria-hidden="true">&middot;</span>
+			<time datetime={post.date}>{formatDate(post.date)}</time>
+		</div>
+
+		<h3 class="card-title">
+			<a href={postUrl} set:html={post.title.rendered} />
+		</h3>
+
+		{excerpt && <p class="card-excerpt">{excerpt}</p>}
+
+		<a href={postUrl} class="card-link">
+			Read More <span aria-hidden="true">&rarr;</span>
+		</a>
+	</div>
+</article>
+
+<style>
+	.blog-card {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--white);
+		border: 1px solid var(--border-color);
+		transition: transform var(--transition-smooth), border-color var(--transition-smooth);
+	}
+
+	.blog-card:hover {
+		transform: translateY(-3px);
+		border-color: var(--accent);
+	}
+
+	.card-media {
+		display: block;
+		aspect-ratio: 16 / 10;
+		overflow: hidden;
+		background-color: var(--bg-secondary);
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.card-media img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.blog-card:hover .card-media img {
+		transform: scale(1.03);
+	}
+
+	.card-placeholder {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-main) 100%);
+		font-family: var(--font-serif);
+		font-style: italic;
+		font-size: 1.2rem;
+		color: var(--accent);
+		letter-spacing: 0.04em;
+	}
+
+	.card-body {
+		padding: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.card-meta {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.78rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+		margin-bottom: 0.75rem;
+	}
+
+	.card-category {
+		color: var(--accent);
+		font-weight: 700;
+	}
+
+	.card-title {
+		font-size: 1.35rem;
+		line-height: 1.3;
+		margin: 0 0 0.75rem;
+	}
+
+	.card-title a {
+		color: var(--text-primary);
+	}
+
+	.card-title a:hover {
+		color: var(--accent);
+	}
+
+	.card-excerpt {
+		color: var(--text-secondary);
+		font-size: 0.95rem;
+		line-height: 1.65;
+		margin: 0 0 1.25rem;
+		flex: 1;
+	}
+
+	.card-link {
+		font-size: 0.8rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--text-primary);
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		align-self: flex-start;
+		border-bottom: 1px solid var(--border-color);
+		padding-bottom: 2px;
+	}
+
+	.card-link:hover {
+		color: var(--accent);
+		border-bottom-color: var(--accent);
+	}
+</style>

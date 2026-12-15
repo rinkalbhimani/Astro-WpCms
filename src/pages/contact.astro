@@ -1,0 +1,166 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPageBySlug, stripHtml, type WPPage } from '../lib/wp';
+
+let contactPage: WPPage | null = null;
+try {
+	contactPage = await getPageBySlug('contact');
+} catch {
+	contactPage = null;
+}
+
+const pageTitle = contactPage ? stripHtml(contactPage.title.rendered) : 'Contact';
+---
+
+<BaseLayout
+	title={`${pageTitle} | The Editorial`}
+	description="Get in touch with our editorial team."
+>
+	<section class="contact-hero">
+		<div class="container reading-container">
+			<span class="eyebrow">Correspondence</span>
+			<h1 class="contact-title" set:html={contactPage ? contactPage.title.rendered : 'Get in Touch'} />
+			<p class="contact-lead">
+				We welcome reader notes, essay pitches, and thoughtful inquiries.
+			</p>
+		</div>
+	</section>
+
+	<section class="container reading-container contact-main">
+		{contactPage && (
+			<div class="wp-content contact-wp-intro" set:html={contactPage.content.rendered} />
+		)}
+
+		<div class="contact-card">
+			<form class="contact-form" id="contact-form" novalidate>
+				<div class="field-group">
+					<label for="contact-name">Full Name</label>
+					<input id="contact-name" name="name" type="text" placeholder="Jane Austen" required />
+				</div>
+
+				<div class="field-group">
+					<label for="contact-email">Email Address</label>
+					<input id="contact-email" name="email" type="email" placeholder="jane@example.com" required />
+				</div>
+
+				<div class="field-group">
+					<label for="contact-subject">Subject</label>
+					<input id="contact-subject" name="subject" type="text" placeholder="Editorial Inquiry" required />
+				</div>
+
+				<div class="field-group">
+					<label for="contact-message">Message</label>
+					<textarea id="contact-message" name="message" rows="5" placeholder="Write your message here..." required></textarea>
+				</div>
+
+				<button type="submit" class="btn">Send Message</button>
+
+				<div class="notice-box integration-notice" id="contact-status" role="status" aria-live="polite">
+					<strong>Backend integration required:</strong> No form endpoint is configured yet. To handle
+					submissions, connect this form to a WordPress form endpoint (e.g., Contact Form 7 / WPForms REST
+					API), Formspree, or an Astro server endpoint.
+				</div>
+			</form>
+		</div>
+	</section>
+</BaseLayout>
+
+<script>
+	const form = document.querySelector<HTMLFormElement>('#contact-form');
+	const statusEl = document.querySelector<HTMLElement>('#contact-status');
+
+	if (form && statusEl) {
+		form.addEventListener('submit', (e) => {
+			e.preventDefault();
+			if (!form.checkValidity()) {
+				statusEl.innerHTML =
+					'<strong>Please complete all fields:</strong> Fill in your name, a valid email address, subject, and message.';
+				return;
+			}
+			statusEl.innerHTML =
+				'<strong>Submission not sent (no backend configured):</strong> Connect a form handler such as Contact Form 7 REST API, Formspree, or an Astro API route to deliver messages.';
+		});
+	}
+</script>
+
+<style>
+	.contact-hero {
+		padding: 4.5rem 0 3rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.contact-title {
+		font-size: clamp(2.25rem, 4vw, 3.25rem);
+		margin: 0.75rem 0 1rem;
+	}
+
+	.contact-lead {
+		font-size: 1.15rem;
+		color: var(--text-secondary);
+		margin: 0;
+	}
+
+	.contact-main {
+		padding-top: 3rem;
+	}
+
+	.contact-wp-intro {
+		margin-bottom: 2.5rem;
+	}
+
+	.contact-card {
+		background-color: var(--white);
+		border: 1px solid var(--border-color);
+		padding: 2.5rem;
+	}
+
+	.contact-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+
+	.field-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.field-group label {
+		font-size: 0.78rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--text-primary);
+	}
+
+	.field-group input,
+	.field-group textarea {
+		width: 100%;
+		padding: 0.85rem 1rem;
+		border: 1px solid var(--border-color);
+		background-color: var(--bg-main);
+		color: var(--text-primary);
+		font-family: var(--font-sans);
+		font-size: 0.98rem;
+	}
+
+	.field-group input:focus,
+	.field-group textarea:focus {
+		outline: 1px solid var(--accent);
+		border-color: var(--accent);
+		background-color: var(--white);
+	}
+
+	.integration-notice {
+		font-size: 0.9rem;
+		color: var(--text-secondary);
+		margin-top: 0.25rem;
+	}
+
+	@media (max-width: 640px) {
+		.contact-card {
+			padding: 1.5rem;
+		}
+	}
+</style>
