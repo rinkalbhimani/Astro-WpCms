@@ -1,0 +1,63 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getFeaturedImage, getPages, type WPPage } from '../lib/wp';
+
+export async function getStaticPaths() {
+	const pages = await getPages(100);
+	return pages.map((page) => ({
+		params: { slug: page.slug },
+		props: { page },
+	}));
+}
+
+interface Props {
+	page: WPPage;
+}
+
+const { page } = Astro.props;
+const featuredImage = getFeaturedImage(page);
+---
+
+<Layout title={`${page.title.rendered.replace(/<[^>]*>/g, '')} | Astro-WpCms`}>
+	<article class="single-page">
+		<h1 set:html={page.title.rendered} />
+
+		{featuredImage && (
+			<div class="featured-image">
+				<img
+					src={featuredImage.source_url}
+					alt={featuredImage.alt_text || page.title.rendered}
+				/>
+			</div>
+		)}
+
+		<div class="wp-content" set:html={page.content.rendered} />
+	</article>
+</Layout>
+
+<style>
+	.single-page {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 2rem;
+	}
+
+	.single-page h1 {
+		margin: 0 0 1.25rem;
+		font-size: 2rem;
+		border-bottom: 1px solid var(--border);
+		padding-bottom: 0.75rem;
+	}
+
+	.featured-image {
+		margin-bottom: 1.5rem;
+	}
+
+	.featured-image img {
+		border-radius: 8px;
+		width: 100%;
+		max-height: 420px;
+		object-fit: cover;
+	}
+</style>

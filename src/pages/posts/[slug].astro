@@ -1,0 +1,112 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { formatDate, getFeaturedImage, getPosts, type WPPost } from '../../lib/wp';
+
+export async function getStaticPaths() {
+	const posts = await getPosts(100);
+	return posts.map((post) => ({
+		params: { slug: post.slug },
+		props: { post },
+	}));
+}
+
+interface Props {
+	post: WPPost;
+}
+
+const { post } = Astro.props;
+const featuredImage = getFeaturedImage(post);
+const author = post._embedded?.author?.[0]?.name;
+const categories = post._embedded?.['wp:term']?.[0] ?? [];
+---
+
+<Layout title={`${post.title.rendered.replace(/<[^>]*>/g, '')} | Astro-WpCms`}>
+	<article class="single-post">
+		<a href="/" class="back-link">&larr; Back to all posts</a>
+
+		<header class="post-header">
+			<h1 set:html={post.title.rendered} />
+			<div class="post-meta">
+				<time datetime={post.date}>{formatDate(post.date)}</time>
+				{author && <span> &middot; By {author}</span>}
+			</div>
+			{categories.length > 0 && (
+				<div class="categories">
+					{categories.map((cat) => (
+						<span class="category-badge">{cat.name}</span>
+					))}
+				</div>
+			)}
+		</header>
+
+		{featuredImage && (
+			<div class="featured-image">
+				<img
+					src={featuredImage.source_url}
+					alt={featuredImage.alt_text || post.title.rendered}
+				/>
+			</div>
+		)}
+
+		<div class="wp-content" set:html={post.content.rendered} />
+	</article>
+</Layout>
+
+<style>
+	.single-post {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 2rem;
+	}
+
+	.back-link {
+		display: inline-block;
+		margin-bottom: 1.5rem;
+		font-weight: 500;
+	}
+
+	.post-header {
+		margin-bottom: 1.5rem;
+		border-bottom: 1px solid var(--border);
+		padding-bottom: 1rem;
+	}
+
+	.post-header h1 {
+		margin: 0 0 0.5rem;
+		font-size: 2rem;
+		line-height: 1.25;
+	}
+
+	.post-meta {
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
+
+	.categories {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin-top: 0.75rem;
+	}
+
+	.category-badge {
+		background: var(--bg);
+		border: 1px solid var(--border);
+		padding: 0.2rem 0.6rem;
+		border-radius: 999px;
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+
+	.featured-image {
+		margin-bottom: 1.5rem;
+	}
+
+	.featured-image img {
+		border-radius: 8px;
+		width: 100%;
+		max-height: 420px;
+		object-fit: cover;
+	}
+</style>
