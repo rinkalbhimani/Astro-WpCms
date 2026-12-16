@@ -41,6 +41,18 @@ export interface WPCategory {
 	count: number;
 }
 
+export interface WPAcfFields {
+	subtitle?: string;
+	post_subtitle?: string;
+	reading_time?: string;
+	editor_pick?: boolean;
+	key_takeaways?: string;
+	article_note?: string;
+	source_url?: string;
+	show_toc?: boolean;
+	[key: string]: unknown;
+}
+
 export interface WPPost {
 	id: number;
 	date: string;
@@ -55,6 +67,7 @@ export interface WPPost {
 	featured_media: number;
 	categories: number[];
 	tags?: number[];
+	acf?: WPAcfFields | unknown[];
 	_embedded?: {
 		author?: WPAuthor[];
 		'wp:featuredmedia'?: WPMedia[];
@@ -73,6 +86,7 @@ export interface WPPage {
 	content: WPRenderedField;
 	excerpt: WPRenderedField;
 	featured_media: number;
+	acf?: WPAcfFields | unknown[];
 	_embedded?: {
 		'wp:featuredmedia'?: WPMedia[];
 	};
@@ -191,14 +205,99 @@ export function getPostCategories(post: WPPost): WPCategory[] {
 	return Array.isArray(terms) ? terms : [];
 }
 
+/**
+ * Safely extract ACF fields object (returns null if ACF is absent or an empty array).
+ */
+export function getAcfFields(item: { acf?: WPAcfFields | unknown[] }): WPAcfFields | null {
+	if (!item.acf || Array.isArray(item.acf) || typeof item.acf !== 'object') {
+		return null;
+	}
+	return item.acf;
+}
+
+export function getAcfString(
+	item: { acf?: WPAcfFields | unknown[] },
+	key: keyof WPAcfFields
+): string | null {
+	const fields = getAcfFields(item);
+	const val = fields?.[key];
+	return typeof val === 'string' && val.trim().length > 0 ? val.trim() : null;
+}
+
+export function getAcfBoolean(
+	item: { acf?: WPAcfFields | unknown[] },
+	key: keyof WPAcfFields
+): boolean {
+	const fields = getAcfFields(item);
+	return Boolean(fields?.[key]);
+}
+
+export interface TocItem {
+	id: string;
+	text: string;
+	level: 2 | 3;
+}
+
+/**
+ * Extract h2/h3 headings for a Table of Contents and ensure each heading has an id attribute.
+ */
+export function buildTableOfContents(html: string): {
+	html: string;
+	toc: TocItem[];
+} {
+	if (!html) return { html: '', toc: [] };
+	const toc: TocItem[] = [];
+	const usedIds = new Set<string>();
+
+	const updatedHtml = html.replace(
+		/<h([23])([^>]*)>([\s\S]*?)<\/h\1>/gi,
+		(match, levelStr: string, attrs: string, inner: string) => {
+			const text = stripHtml(inner);
+			if (!text) return match;
+
+			const existingIdMatch = attrs.match(/\sid=["']([^"']+)["']/i);
+			let id =
+				existingIdMatch?.[1] ||
+				text
+					.toLowerCase()
+					.replace(/[^a-z0-9\s-]/g, '')
+					.trim()
+					.replace(/\s+/g, '-') ||
+				`section-${toc.length + 1}`;
+
+			if (usedIds.has(id)) {
+				let n = 2;
+				while (usedIds.has(`${id}-${n}`)) n++;
+				id = `${id}-${n}`;
+			}
+			usedIds.add(id);
+
+			toc.push({
+				id,
+				text,
+				level: levelStr === '3' ? 3 : 2,
+			});
+
+			if (existingIdMatch) {
+				return match;
+			}
+			return `<h${levelStr}${attrs} id="${id}">${inner}</h${levelStr}>`;
+		}
+	);
+
+	return { html: updatedHtml, toc };
+}
+
 export function stripHtml(html: string | undefined | null): string {
 	if (!html) return '';
 	return html
 		.replace(/<[^>]*>/g, ' ')
 		.replace(/&nbsp;/g, ' ')
 		.replace(/&amp;/g, '&')
-		.replace(/&quot;/g, '"')
-		.replace(/&#039;|&apos;/g, "'")
+		.replace(/&quot;|&#8220;|&#8221;|&ldquo;|&rdquo;/g, '"')
+		.replace(/&#039;|&apos;|&#8216;|&#8217;|&lsquo;|&rsquo;/g, "'")
+		.replace(/&#8211;|&ndash;/g, '-')
+		.replace(/&#8212;|&mdash;/g, '—')
 		.replace(/&hellip;|\[&hellip;\]/g, '...')
 		.replace(/\s+/g, ' ')
 		.trim();

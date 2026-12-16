@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+	title="Page Not Found | The Editorial"
+	description="The requested page could not be found."
+>
+	<section class="not-found">
+		<div class="container reading-container not-found-inner">
+			<span class="eyebrow">Error 404</span>
+			<h1 class="not-found-title">This page could not be found.</h1>
+			<p class="not-found-desc">
+				The article or page you are looking for may have been moved, renamed, or does not exist in our archive.
+			</p>
+			<div class="not-found-actions">
+				<a href="/" class="btn">Return Home</a>
+				<a href="/blog" class="btn btn-outline">Browse Journal</a>
+			</div>
+		</div>
+	</section>
+</BaseLayout>
+
+<style>
+	.not-found {
+		padding: 6rem 0;
+		text-align: center;
+	}
+
+	.not-found-title {
+		font-size: clamp(2.1rem, 4vw, 3rem);
+		margin: 0.85rem 0 1rem;
+	}
+
+	.not-found-desc {
+		color: var(--text-secondary);
+		max-width: 500px;
+		margin: 0 auto 2rem;
+		font-size: 1.05rem;
+	}
+
+	.not-found-actions {
+		display: flex;
+		justify-content: center;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+</style>

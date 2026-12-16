@@ -2,7 +2,10 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BlogCard from '../../components/BlogCard.astro';
 import {
+	buildTableOfContents,
 	formatDate,
+	getAcfBoolean,
+	getAcfString,
 	getAllPosts,
 	getAuthor,
 	getExcerptText,
@@ -30,15 +33,33 @@ const { post, allPosts } = Astro.props;
 const featuredImage = getFeaturedImage(post);
 const author = getAuthor(post);
 const categories = getPostCategories(post);
+const subtitle = getAcfString(post, 'post_subtitle') || getAcfString(post, 'subtitle');
+const readingTime = getAcfString(post, 'reading_time');
+const isEditorPick = getAcfBoolean(post, 'editor_pick');
+const keyTakeawaysRaw = getAcfString(post, 'key_takeaways');
+const keyTakeaways = keyTakeawaysRaw
+	? keyTakeawaysRaw
+			.split(/\r?\n/)
+			.map((line) => line.replace(/^[-*•]\s*/, '').trim())
+			.filter(Boolean)
+	: [];
+const articleNote = getAcfString(post, 'article_note');
+const sourceUrl = getAcfString(post, 'source_url');
+const showToc = getAcfBoolean(post, 'show_toc');
+const { html: contentHtml, toc } = showToc
+	? buildTableOfContents(post.content.rendered)
+	: { html: post.content.rendered, toc: [] };
+const hasSidebar = (showToc && toc.length > 0) || keyTakeaways.length > 0;
+
 const relatedPosts = getRelatedPosts(post, allPosts, 3);
 const cleanTitle = stripHtml(post.title.rendered) || 'Article';
-const metaDescription = getExcerptText(post, 155);
+const metaDescription = subtitle || getExcerptText(post, 155);
 ---
 
 <BaseLayout title={`${cleanTitle} | The Editorial`} description={metaDescription}>
 	<article class="article-page">
 		<header class="article-header">
-			<div class="container reading-container">
+			<div class:list={['container', { 'reading-container': !hasSidebar }]}>
 				<a href="/blog" class="back-link">&larr; Back to Journal</a>
 
 				<div class="article-meta">
@@ -55,9 +76,23 @@ const metaDescription = getExcerptText(post, 155);
 					)}
 					<span class="meta-sep" aria-hidden="true">&middot;</span>
 					<time datetime={post.date}>{formatDate(post.date)}</time>
+					{readingTime && (
+						<>
+							<span class="meta-sep" aria-hidden="true">&middot;</span>
+							<span>{readingTime}</span>
+						</>
+					)}
+					{isEditorPick && (
+						<>
+							<span class="meta-sep" aria-hidden="true">&middot;</span>
+							<span class="eyebrow">Editor&rsquo;s Pick</span>
+						</>
+					)}
 				</div>
 
 				<h1 class="article-title" set:html={post.title.rendered} />
+
+				{subtitle && <p class="article-subtitle">{subtitle}</p>}
 
 				{author && (
 					<div class="author-byline">
@@ -78,8 +113,54 @@ const metaDescription = getExcerptText(post, 155);
 			</div>
 		)}
 
-		<div class="container reading-container article-body">
-			<div class="wp-content" set:html={post.content.rendered} />
+		<div class:list={['container article-body', hasSidebar ? 'article-layout' : 'reading-container']}>
+			<div class="article-main">
+				<div class="wp-content" set:html={contentHtml} />
+
+				{articleNote && (
+					<aside class="acf-box note-box" aria-label="Editorial Note">
+						<span class="eyebrow">Article Note</span>
+						<p class="note-text">{articleNote}</p>
+					</aside>
+				)}
+
+				{sourceUrl && (
+					<div class="source-row">
+						<span class="source-label">Reference Source:</span>
+						<a href={sourceUrl} target="_blank" rel="noopener noreferrer" class="source-link">
+							{sourceUrl} &nearr;
+						</a>
+					</div>
+				)}
+			</div>
+
+			{hasSidebar && (
+				<aside class="article-sidebar" aria-label="Article Navigation and Takeaways">
+					{showToc && toc.length > 0 && (
+						<nav class="acf-box toc-box" aria-label="Table of Contents">
+							<h2 class="acf-box-title">Table of Contents</h2>
+							<ul class="toc-list">
+								{toc.map((item) => (
+									<li class:list={[{ 'toc-sub': item.level === 3 }]}>
+										<a href={`#${item.id}`}>{item.text}</a>
+									</li>
+								))}
+							</ul>
+						</nav>
+					)}
+
+					{keyTakeaways.length > 0 && (
+						<section class="acf-box takeaways-box" aria-label="Key Takeaways">
+							<h2 class="acf-box-title">Key Takeaways</h2>
+							<ul class="takeaways-list">
+								{keyTakeaways.map((point) => (
+									<li>{point}</li>
+								))}
+							</ul>
+						</section>
+					)}
+				</aside>
+			)}
 		</div>
 	</article>
 
@@ -127,11 +208,18 @@ const metaDescription = getExcerptText(post, 155);
 	.article-meta {
 		display: flex;
 		align-items: center;
-		gap: 0.65rem;
+		row-gap: 0.35rem;
+		column-gap: 0.65rem;
 		flex-wrap: wrap;
 		margin-bottom: 1rem;
 		color: var(--text-secondary);
 		font-size: 0.9rem;
+	}
+
+	.article-meta time,
+	.article-meta .eyebrow,
+	.article-meta span {
+		white-space: nowrap;
 	}
 
 	.category-link:hover {
@@ -141,7 +229,16 @@ const metaDescription = getExcerptText(post, 155);
 	.article-title {
 		font-size: clamp(2.15rem, 4.2vw, 3.25rem);
 		line-height: 1.15;
+		max-width: 900px;
 		margin-bottom: 1.25rem;
+	}
+
+	.article-subtitle {
+		font-size: 1.2rem;
+		line-height: 1.6;
+		color: var(--text-secondary);
+		max-width: 780px;
+		margin: -0.25rem 0 1.25rem;
 	}
 
 	.author-byline {
@@ -157,7 +254,6 @@ const metaDescription = getExcerptText(post, 155);
 
 	.article-hero-media {
 		margin-top: 2.5rem;
-		max-width: 960px;
 	}
 
 	.featured-figure {
@@ -174,8 +270,148 @@ const metaDescription = getExcerptText(post, 155);
 	}
 
 	.article-body {
-		padding-top: 2.75rem;
+		padding-top: 3rem;
 		padding-bottom: 3rem;
+	}
+
+	.article-layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 340px;
+		gap: 3.5rem;
+		align-items: start;
+	}
+
+	.article-main {
+		min-width: 0;
+	}
+
+	.article-sidebar {
+		position: sticky;
+		top: 6rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+
+	.acf-box {
+		background-color: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		padding: 1.5rem;
+		margin-bottom: 0;
+	}
+
+	.acf-box-title {
+		font-family: var(--font-sans);
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--accent);
+		margin: 0 0 1rem;
+		padding-bottom: 0.65rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.toc-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+		font-size: 0.92rem;
+		line-height: 1.45;
+	}
+
+	.toc-list li {
+		padding-left: 0.75rem;
+		border-left: 2px solid var(--border-color);
+		transition: border-color var(--transition-smooth);
+	}
+
+	.toc-list li:hover {
+		border-left-color: var(--accent);
+	}
+
+	.toc-list li.toc-sub {
+		margin-left: 0.85rem;
+		font-size: 0.86rem;
+		color: var(--text-secondary);
+	}
+
+	.toc-list a {
+		color: var(--text-primary);
+		display: block;
+	}
+
+	.toc-list a:hover {
+		color: var(--accent);
+	}
+
+	.takeaways-box {
+		background-color: var(--white);
+		border-top: 3px solid var(--accent);
+	}
+
+	.takeaways-list {
+		margin: 0;
+		padding-left: 1.15rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		font-size: 0.93rem;
+		line-height: 1.55;
+		color: var(--text-primary);
+	}
+
+	.takeaways-list li::marker {
+		color: var(--accent);
+	}
+
+	@media (max-width: 960px) {
+		.article-layout {
+			grid-template-columns: 1fr;
+			gap: 2.25rem;
+		}
+
+		.article-sidebar {
+			position: static;
+			order: -1;
+		}
+	}
+
+	.note-box {
+		margin-top: 2.5rem;
+		border-left: 3px solid var(--accent);
+	}
+
+	.note-text {
+		margin: 0.5rem 0 0;
+		color: var(--text-secondary);
+		font-size: 0.98rem;
+	}
+
+	.source-row {
+		margin-top: 1.5rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--border-color);
+		font-size: 0.92rem;
+		color: var(--text-secondary);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.source-label {
+		font-weight: 700;
+		color: var(--text-primary);
+	}
+
+	.source-link {
+		color: var(--accent);
+		word-break: break-all;
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
 	.related-section {
@@ -186,13 +422,13 @@ const metaDescription = getExcerptText(post, 155);
 
 	.related-grid {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 2rem;
 	}
 
 	@media (max-width: 960px) {
 		.related-grid {
-			grid-template-columns: repeat(2, 1fr);
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 

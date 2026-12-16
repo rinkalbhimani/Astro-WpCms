@@ -1,6 +1,8 @@
 ---
 import {
 	formatDate,
+	getAcfBoolean,
+	getAcfString,
 	getAuthor,
 	getExcerptText,
 	getFeaturedImage,
@@ -17,12 +19,18 @@ const featuredImage = getFeaturedImage(post);
 const categories = getPostCategories(post);
 const primaryCategory = categories[0]?.name ?? 'Featured Story';
 const author = getAuthor(post);
-const excerpt = getExcerptText(post, 210);
+const subtitle = getAcfString(post, 'subtitle');
+const readingTime = getAcfString(post, 'reading_time');
+const isEditorPick = getAcfBoolean(post, 'editor_pick');
+const excerpt = subtitle || getExcerptText(post, 210);
 const postUrl = `/blog/${post.slug}`;
 ---
 
 <article class="featured-post">
 	<a href={postUrl} class="featured-media" aria-label={post.title.rendered}>
+		{isEditorPick && (
+			<span class="featured-pick-badge">Editor&rsquo;s Pick</span>
+		)}
 		{featuredImage ? (
 			<img
 				src={featuredImage.source_url}
@@ -38,9 +46,15 @@ const postUrl = `/blog/${post.slug}`;
 
 	<div class="featured-content">
 		<div class="featured-meta">
-			<span class="eyebrow" set:html={primaryCategory} />
-			<span class="meta-sep" aria-hidden="true">/</span>
+			<span class="eyebrow featured-category" set:html={primaryCategory} />
+			<span class="meta-sep" aria-hidden="true">&middot;</span>
 			<time datetime={post.date}>{formatDate(post.date)}</time>
+			{readingTime && (
+				<>
+					<span class="meta-sep" aria-hidden="true">&middot;</span>
+					<span class="featured-reading-time">{readingTime}</span>
+				</>
+			)}
 		</div>
 
 		<h2 class="featured-title">
@@ -68,11 +82,27 @@ const postUrl = `/blog/${post.slug}`;
 	}
 
 	.featured-media {
+		position: relative;
 		display: block;
 		aspect-ratio: 16 / 11;
 		overflow: hidden;
 		background-color: var(--bg-secondary);
 		border: 1px solid var(--border-color);
+	}
+
+	.featured-pick-badge {
+		position: absolute;
+		top: 0.85rem;
+		left: 0.85rem;
+		z-index: 2;
+		padding: 0.3rem 0.75rem;
+		background-color: rgba(248, 246, 240, 0.95);
+		border: 1px solid var(--border-color);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--accent-dark);
 	}
 
 	.featured-media img {
@@ -115,15 +145,25 @@ const postUrl = `/blog/${post.slug}`;
 
 	.featured-meta {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.6rem;
-		font-size: 0.85rem;
+		row-gap: 0.35rem;
+		column-gap: 0.6rem;
+		font-size: 0.82rem;
 		color: var(--text-secondary);
-		margin-bottom: 1rem;
+		padding-bottom: 0.85rem;
+		margin-bottom: 1.15rem;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.featured-category,
+	.featured-meta time,
+	.featured-reading-time {
+		white-space: nowrap;
 	}
 
 	.meta-sep {
-		color: var(--border-color);
+		color: var(--accent);
 	}
 
 	.featured-title {

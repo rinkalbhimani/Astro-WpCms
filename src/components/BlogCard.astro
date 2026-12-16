@@ -1,6 +1,8 @@
 ---
 import {
 	formatDate,
+	getAcfBoolean,
+	getAcfString,
 	getExcerptText,
 	getFeaturedImage,
 	getPostCategories,
@@ -16,11 +18,16 @@ const featuredImage = getFeaturedImage(post);
 const categories = getPostCategories(post);
 const primaryCategory = categories[0]?.name ?? 'Journal';
 const excerpt = getExcerptText(post, 140);
+const readingTime = getAcfString(post, 'reading_time');
+const isEditorPick = getAcfBoolean(post, 'editor_pick');
 const postUrl = `/blog/${post.slug}`;
 ---
 
 <article class="blog-card" data-categories={categories.map((c) => c.slug).join(',')}>
 	<a href={postUrl} class="card-media" aria-label={post.title.rendered}>
+		{isEditorPick && (
+			<span class="card-pick-badge">Editor&rsquo;s Pick</span>
+		)}
 		{featuredImage ? (
 			<img
 				src={featuredImage.source_url}
@@ -39,6 +46,12 @@ const postUrl = `/blog/${post.slug}`;
 			<span class="card-category" set:html={primaryCategory} />
 			<span class="meta-dot" aria-hidden="true">&middot;</span>
 			<time datetime={post.date}>{formatDate(post.date)}</time>
+			{readingTime && (
+				<>
+					<span class="meta-dot" aria-hidden="true">&middot;</span>
+					<span class="card-reading-time">{readingTime}</span>
+				</>
+			)}
 		</div>
 
 		<h3 class="card-title">
@@ -57,6 +70,8 @@ const postUrl = `/blog/${post.slug}`;
 	.blog-card {
 		display: flex;
 		flex-direction: column;
+		height: 100%;
+		min-width: 0;
 		background-color: var(--white);
 		border: 1px solid var(--border-color);
 		transition: transform var(--transition-smooth), border-color var(--transition-smooth);
@@ -68,11 +83,27 @@ const postUrl = `/blog/${post.slug}`;
 	}
 
 	.card-media {
+		position: relative;
 		display: block;
 		aspect-ratio: 16 / 10;
 		overflow: hidden;
 		background-color: var(--bg-secondary);
 		border-bottom: 1px solid var(--border-color);
+	}
+
+	.card-pick-badge {
+		position: absolute;
+		top: 0.75rem;
+		left: 0.75rem;
+		z-index: 2;
+		padding: 0.28rem 0.65rem;
+		background-color: rgba(248, 246, 240, 0.95);
+		border: 1px solid var(--border-color);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--accent-dark);
 	}
 
 	.card-media img {
@@ -109,13 +140,20 @@ const postUrl = `/blog/${post.slug}`;
 
 	.card-meta {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
-		font-size: 0.78rem;
+		row-gap: 0.25rem;
+		column-gap: 0.45rem;
+		font-size: 0.75rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--text-secondary);
 		margin-bottom: 0.75rem;
+	}
+
+	.card-meta time,
+	.card-reading-time {
+		white-space: nowrap;
 	}
 
 	.card-category {
